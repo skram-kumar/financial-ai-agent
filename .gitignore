@@ -11,3 +11,8 @@ build/
 .DS_Store
 Thumbs.db
 *.log
+# local virtualenvs
+.venv/
+env/
+# Streamlit secrets
+.streamlit/secrets.toml
