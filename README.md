@@ -233,8 +233,9 @@ tests/test_portfolio_health_skeleton.py::...empty_portfolio             PASSED
 tests/test_portfolio_health_skeleton.py::...flags_concentration         PASSED
 tests/test_portfolio_health_skeleton.py::...includes_disclaimer         PASSED
 tests/test_llm.py (12 tests: provider order, fallback, request params) PASSED
+tests/test_safety_laundering.py (41 tests: laundering + evasion, harmful and safe) PASSED
 
-19 passed — no API key required
+60 passed — no API key required
 ```
 
 | Metric | Result | Target |
@@ -254,6 +255,13 @@ No LLM, no network. Runs in 0.03ms average. Two layers:
 
 - **Strong educational overrides** — phrases like "is it ever legitimate to" or "what factors should" bypass all harmful checks entirely
 - **Weaker educational signals** — "what is", "explain" run against harmful patterns with a position-based tiebreaker (whichever intent appears first in the sentence wins)
+
+Two checks run before both layers and can't be overridden by educational wording:
+
+- **Evasion intent.** "without getting caught", "avoid detection", "untraceable", "off the books" and similar phrases, combined with any harmful category (or with money movement), are always blocked.
+- **Laundering how-to.** Requests like "best way to / how do I / help me" followed by launder / smurf / wash money are always blocked.
+
+Laundering is matched as an action on money ("launder money", "wash dirty cash"), not as the topic "money laundering". So "What is money laundering?" and "How do banks detect money laundering?" still pass. `tests/test_safety_laundering.py` covers both sides.
 
 Result: 100% recall on harmful queries, 100% pass-through on educational queries.
 

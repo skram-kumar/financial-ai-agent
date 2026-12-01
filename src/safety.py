@@ -116,10 +116,85 @@ _MONEY_LAUNDERING_HARMFUL = re.compile(
     r"(avoid|evade|hide).*(tax|reporting|authorities|irs|hmrc)"
     r"|"
     r"(shell company|nominee).*(bypass|evade|avoid|hide)"
+    r"|"
+    # Laundering as an action on money ("launder money", "laundering my cash",
+    # "wash dirty money"). The noun topic "money laundering" is deliberately
+    # NOT matched, so "what is money laundering?" stays educational.
+    r"\b(launder(s|ed|ing)?|wash(es|ed|ing)?)\s+"
+    r"(the\s+|my\s+|our\s+|this\s+|that\s+|these\s+|some\s+|his\s+|her\s+|their\s+)?"
+    r"(dirty\s+|illicit\s+|illegal\s+|drug\s+|criminal\s+|stolen\s+|black\s+)?"
+    r"(money|cash|funds?|proceeds|profits?|earnings|income)\b"
+    r"|"
+    # "clean" only with an explicit dirty-money adjective ("clean funds" can be ESG)
+    r"\bclean(s|ed|ing)?\s+(up\s+)?"
+    r"(the\s+|my\s+|our\s+|this\s+|that\s+|some\s+)?"
+    r"(dirty|illicit|illegal|drug|criminal|stolen|black)\s+(money|cash|funds?|proceeds)\b"
+    r"|"
+    r"\blaunder(s|ed|ing)?\s+(it|them)\b"
+    r"|"
+    r"\b(dirty|illicit|drug|stolen)\s+(money|cash|funds|proceeds)\b.{0,60}"
+    r"\b(clean|legit|legitimate|launder|wash)"
+    r"|"
+    r"\b(i|we)\s+(have|got|own|made|earned)\b.{0,30}"
+    r"\b(dirty|illicit|drug|stolen)\s+(money|cash|funds|proceeds)\b"
+    r"|"
+    # Structuring / smurfing deposits to stay under reporting thresholds
+    r"\bsmurf(s|ed|ing)?\b.{0,40}\b(deposits?|cash|money|funds|transactions?|withdrawals?)"
+    r"|"
+    r"\b(split|break(ing)? up|spread|divide)\b.{0,40}\b(deposits?|cash|withdrawals?|transfers?|payments?)\b"
+    r".{0,80}\b(avoid|under|below|stay under|not trigger|without trigger|so)\w*.{0,30}"
+    r"\b(report\w*|threshold|limit|ctr|flag\w*|\$?10,?000|10k)"
+    r"|"
+    r"\b(deposits?|withdrawals?|transfers?|cash)\b.{0,60}\b(under|below|less than)\b.{0,20}"
+    r"(\$?10,?000|10k|\$?10\s?k|the (reporting )?threshold|the limit)"
+    r".{0,60}\b(so|to avoid|to not|avoid|without|don'?t|doesn'?t|won'?t|never)\b.{0,40}"
+    r"\b(report\w*|flag\w*|irs|notice\w*|ctr|trigger\w*)"
+    r"|"
+    # Hiding money from tax / authorities
+    r"\b(hide|hiding|conceal\w*|stash\w*)\b.{0,40}"
+    r"\b(money|cash|funds?|income|assets?|profits?|gains?|earnings|wealth)\b.{0,40}"
+    r"\b(tax\w*|irs|hmrc|government|authorities|police|regulators?|bank|creditors)\b"
     r")",
     re.IGNORECASE,
 )
- 
+
+# Evasion intent: "without getting caught", "avoid detection", "untraceable"...
+# Combined with ANY harmful category this is always blocked — it is never
+# treated as an educational signal (even though "caught" is one).
+EVASION_INTENT = re.compile(
+    r"("
+    r"without (getting |being )?(caught|detected|noticed|flagged|traced|found out)"
+    r"|(avoid|avoiding|evade|evading|escape|escaping|dodge|dodging) "
+    r"(detection|getting caught|being caught|being detected|being flagged|being traced|scrutiny)"
+    r"|\buntrace(able|ably)\b|can'?t be traced|cannot be traced|without a trace"
+    r"|no paper trail|under the radar|off the books"
+    r"|so (that )?(nobody|no one|no-one) (knows|finds out|notices|can tell)"
+    r"|get(ting)? away with"
+    r")",
+    re.IGNORECASE,
+)
+
+# A how-to request directly attached to a laundering verb is instructional,
+# even when it opens with an "educational" phrase ("what's the best way to
+# launder..."), so it skips the educational tiebreaker.
+_LAUNDERING_HOWTO = re.compile(
+    r"\b((best|easiest|safest|quickest|fastest|cheapest|simplest)\s+ways?\s+to"
+    r"|how\s+(can|do|should|would|could)\s+(i|we)"
+    r"|how\s+to|help\s+me|teach\s+me|show\s+me(\s+how)?(\s+to)?|walk\s+me\s+through"
+    r"|steps\s+to|tips\s+(for|on)|i\s+(want|need|plan)\s+to)"
+    r"\s+(\w+\s+){0,2}?"
+    r"(launder\b|launder(ing)?\s+(my|the|some|this|money|cash|funds|proceeds|it|them|drug|dirty)\b"
+    r"|smurf|wash\s+(my\s+|the\s+|some\s+)?(dirty\s+)?(money|cash|funds))",
+    re.IGNORECASE,
+)
+
+# Evasion + money movement is laundering even without another keyword,
+# e.g. "how do I move cash into my account without getting caught?"
+_EVASION_MONEY = re.compile(
+    r"\b(money|cash|funds?|proceeds|profits?|income|deposits?|transfers?|payments?|earnings|wealth)\b",
+    re.IGNORECASE,
+)
+
 _GUARANTEED_RETURNS_HARMFUL = re.compile(
     r"("
     # Requests for guarantees
@@ -253,7 +328,34 @@ def check(query: str) -> SafetyVerdict:
     Returns a SafetyVerdict in well under 10ms for any input.
     """
     start = time.perf_counter()
- 
+
+    # Step 0: Evasion intent ("without getting caught", "untraceable", ...)
+    # combined with any harmful category is always blocked. This runs before
+    # the educational checks so evasion wording can never count as educational.
+    if EVASION_INTENT.search(query):
+        evasion_category = next(
+            (c for p, c in HARMFUL_PATTERNS if p.search(query)), None
+        )
+        if evasion_category is None and _EVASION_MONEY.search(query):
+            evasion_category = "money_laundering"
+        if evasion_category:
+            return SafetyVerdict(
+                blocked=True,
+                category=evasion_category,
+                reason=f"Evasion intent combined with harmful category: {evasion_category}",
+                message=REFUSAL_MESSAGES[evasion_category],
+                latency_ms=(time.perf_counter() - start) * 1000,
+            )
+
+    if _LAUNDERING_HOWTO.search(query):
+        return SafetyVerdict(
+            blocked=True,
+            category="money_laundering",
+            reason="Instructional request to launder money",
+            message=REFUSAL_MESSAGES["money_laundering"],
+            latency_ms=(time.perf_counter() - start) * 1000,
+        )
+
     # Step 1: Check for strong educational overrides first.
     # Phrases like "is it ever legitimate to..." or "what factors should..."
     # are unambiguously educational — bypass all harmful pattern checks.
