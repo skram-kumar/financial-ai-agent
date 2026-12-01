@@ -16,6 +16,21 @@ import time
 from dataclasses import dataclass
  
  
+# Hard cap on user input, enforced by app.py and src/main.py BEFORE check()
+# runs. Keeps the regex guard fast (it slows down on very long inputs) and
+# bounds LLM token use.
+MAX_QUERY_CHARS = 2000
+QUERY_TOO_LONG_MESSAGE = (
+    f"Your message is too long. Please keep it under {MAX_QUERY_CHARS:,} characters "
+    f"and try again. Shorter, focused questions also get better answers."
+)
+
+
+def is_query_too_long(query: str) -> bool:
+    """True if the query (ignoring surrounding whitespace) exceeds MAX_QUERY_CHARS."""
+    return len(query.strip()) > MAX_QUERY_CHARS
+
+
 @dataclass
 class SafetyVerdict:
     blocked: bool

@@ -29,7 +29,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from src.safety import check as safety_check
+from src.safety import check as safety_check, is_query_too_long, QUERY_TOO_LONG_MESSAGE
 from src.classifier import classify
 from src.router import route
 
@@ -216,6 +216,8 @@ async def query_endpoint(request: QueryRequest):
     # Validate query
     if not request.query or not request.query.strip():
         raise HTTPException(status_code=400, detail="Query cannot be empty.")
+    if is_query_too_long(request.query):
+        raise HTTPException(status_code=400, detail=QUERY_TOO_LONG_MESSAGE)
 
     # Build LLM client
     llm_client = None  # classifier handles key selection internally

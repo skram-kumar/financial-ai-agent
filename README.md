@@ -143,6 +143,8 @@ Groq's rate-limit page lists `openai/gpt-oss-120b` at **30 requests/min, 1K requ
 
 ### `POST /query`
 
+`query` is limited to 2,000 characters (`MAX_QUERY_CHARS` in `src/safety.py`), not counting leading or trailing whitespace. Longer queries are rejected with `400` and a "message too long" `detail` before the safety guard runs. The Streamlit UI applies the same limit and shows a friendly error.
+
 ```json
 {
   "query": "how is my portfolio doing?",
@@ -234,8 +236,9 @@ tests/test_portfolio_health_skeleton.py::...flags_concentration         PASSED
 tests/test_portfolio_health_skeleton.py::...includes_disclaimer         PASSED
 tests/test_llm.py (12 tests: provider order, fallback, request params) PASSED
 tests/test_safety_laundering.py (41 tests: laundering + evasion, harmful and safe) PASSED
+tests/test_input_limit.py (4 tests: 2,000-char cap in API and Streamlit) PASSED
 
-60 passed — no API key required
+64 passed — no API key required
 ```
 
 | Metric | Result | Target |

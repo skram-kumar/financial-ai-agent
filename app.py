@@ -17,7 +17,7 @@ import streamlit as st
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent))
 
-from src.safety import check as safety_check
+from src.safety import check as safety_check, is_query_too_long, QUERY_TOO_LONG_MESSAGE
 from src.classifier import classify
 from src.router import route
 from src import llm
@@ -208,7 +208,22 @@ query = st.chat_input("Ask anything — portfolio health, market research, calcu
 if "pending_query" in st.session_state:
     query = st.session_state.pop("pending_query")
 
-if query:
+if query and is_query_too_long(query):
+    # Rejected before the safety check / pipeline. The oversized text is kept
+    # out of chat history and prior_turns (follow-up context).
+    preview = query.strip()[:200] + "…"
+    st.session_state.messages.append({"role": "user", "content": preview})
+    with st.chat_message("user"):
+        st.markdown(preview)
+    with st.chat_message("assistant"):
+        st.error(QUERY_TOO_LONG_MESSAGE, icon="✂️")
+    st.session_state.messages.append({
+        "role":       "assistant",
+        "content":    f"✂️ {QUERY_TOO_LONG_MESSAGE}",
+        "structured": None,
+    })
+
+elif query:
     st.session_state.messages.append({"role": "user", "content": query})
     with st.chat_message("user"):
         st.markdown(query)
