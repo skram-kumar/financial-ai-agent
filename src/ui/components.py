@@ -51,6 +51,14 @@ def pct(value, signed: bool = True, digits: int = 1) -> str:
     return f"{value:+.{digits}f}%" if signed else f"{value:.{digits}f}%"
 
 
+def points(value, digits: int = 1) -> str:
+    """Difference between two percentages, e.g. '+41.9 pts' / '−12.3 pts' (true minus sign)."""
+    if value is None:
+        return "n/a"
+    sign = "+" if value >= 0 else "−"
+    return f"{sign}{abs(value):,.{digits}f} pts"
+
+
 def arrow(value) -> str:
     if value is None:
         return ""

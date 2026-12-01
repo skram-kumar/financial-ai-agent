@@ -18,7 +18,7 @@ from src.ui import charts
 from src.ui import portfolio as portfolio_ui
 
 APP_PATH = str(Path(__file__).parent.parent / "app.py")
-PRICES = {"NVDA": 180.0, "AAPL": 230.0}
+PRICES = {"NVDA": 156.82, "AAPL": 349.55}  # closes on 2026-12-01
 
 
 @pytest.fixture
@@ -87,6 +87,31 @@ def test_analyze_shows_stat_cards_risk_badge_and_tabs(app):
         assert text in page, text
     assert [t.label for t in app.tabs] == ["Overview", "Allocation", "Holdings", "Insights"]
     assert app.get("plotly_chart"), "allocation donut missing"
+
+    # vs-benchmark is shown in percentage points, with an explanatory tooltip.
+    resp = app.session_state.analysis["response"]
+    alpha = resp["benchmark_comparison"]["alpha_pct"]
+    assert f">+{alpha:,.1f} pts<" in page
+    assert "Your return minus the S&amp;P 500&#x27;s return over the same period." in page
+
+
+def test_default_profile_shows_sensible_split_adjusted_numbers(app):
+    """Marcus's NVDA cost is split-adjusted, so the return is plausible (not -24%)."""
+    app.button(key="analyze_btn").click().run()
+    perf = app.session_state.analysis["response"]["performance"]
+    conc = app.session_state.analysis["response"]["concentration_risk"]
+    # 180 NVDA @ $26.50 + 8 AAPL @ $168.20 = $6,115.60 invested
+    assert perf["total_cost"] == pytest.approx(6115.60)
+    assert perf["total_return_pct"] > 0
+    assert conc["largest_holding"] == "NVDA" and conc["flag"] == "high"
+
+
+def test_points_formatting():
+    from src.ui.components import points
+    assert points(41.94) == "+41.9 pts"
+    assert points(-12.3) == "−12.3 pts"
+    assert points(0) == "+0.0 pts"
+    assert points(None) == "n/a"
 
 
 def test_missing_benchmark_shows_na_with_explanation(app, monkeypatch):

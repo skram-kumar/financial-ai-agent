@@ -29,7 +29,7 @@ def stat_cards(response: dict) -> str:
                           tip=f"Live {bench_name} data is unavailable right now, so we can't compare.")
     else:
         vs = ui.stat_card(
-            f"vs {bench_name}", f"{alpha:+.1f}%", "g-pink",
+            f"vs {bench_name}", ui.points(alpha), "g-pink",
             delta=f"{ui.arrow(alpha)} {'Ahead of' if alpha >= 0 else 'Behind'} the market",
             delta_class=ui.direction_class(alpha),
             tip=f"Your return minus the {bench_name}'s return over the same period.",
