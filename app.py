@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from src.safety import check as safety_check
 from src.classifier import classify
 from src.router import route
+from src import llm
 
 # ---------------------------------------------------------------------------
 # Page config
@@ -30,7 +31,7 @@ st.set_page_config(
 )
 
 st.title("📈 Financial AI Agent")
-st.caption("Powered by LLaMA 3.3 70B via Groq • Portfolio health, market research, financial calculations")
+st.caption(f"Powered by {llm.primary_model_label()} • Portfolio health, market research, financial calculations")
 
 # ---------------------------------------------------------------------------
 # Sidebar — Portfolio Input
@@ -143,7 +144,8 @@ def run_pipeline(query: str, prior_turns: list[str], user: dict) -> dict:
     from dotenv import load_dotenv
     from pathlib import Path
     load_dotenv(Path(__file__).parent / ".env", override=True)
-    
+    llm.reset_usage()
+
     # 1. Safety check
     safety_verdict = safety_check(query)
     if safety_verdict.blocked:
@@ -166,6 +168,7 @@ def run_pipeline(query: str, prior_turns: list[str], user: dict) -> dict:
         "confidence": result.confidence,
         "fallback":   result.fallback,
         "response":   response,
+        "models":     llm.used_models(),
     }
 
 # ---------------------------------------------------------------------------
@@ -221,9 +224,14 @@ if query:
             response = output.get("response", {})
             fallback = output.get("fallback", False)
 
+            models = output.get("models", [])
+            if models:
+                model_badge = "⚡ " + ", ".join(llm.format_label(p, m) for p, m in models)
+            else:
+                model_badge = "🔄 Local fallback (no LLM)"
             st.caption(f"🎯 Agent: **{agent.replace('_', ' ').title()}** | "
                        f"Confidence: {output.get('confidence', 0):.0%} | "
-                       f"{'⚡ Groq LLaMA' if not fallback else '🔄 Local fallback'}")
+                       f"{model_badge}")
 
             if agent == "portfolio_health":
                 perf  = response.get("performance", {})
@@ -236,8 +244,12 @@ if query:
                 c1, c2, c3 = st.columns(3)
                 c1.metric("Total Return",     f"{perf.get('total_return_pct', 0):.1f}%")
                 c2.metric("Portfolio Value",  f"${perf.get('total_value', 0):,.0f}")
+                alpha = bench.get("alpha_pct")
                 c3.metric(f"Alpha vs {bench.get('benchmark', 'benchmark')}",
-                          f"{bench.get('alpha_pct', 0):+.1f}%")
+                          f"{alpha:+.1f}%" if alpha is not None else "n/a")
+
+                for warning in response.get("data_warnings", []):
+                    st.warning(warning, icon="📡")
 
                 # Concentration
                 flag       = conc.get("flag", "low")
@@ -278,6 +290,9 @@ if query:
                 tickers = response.get("tickers", [])
                 indices = response.get("indices", [])
 
+                if not response.get("data_available", True):
+                    st.warning(summary, icon="📡")
+
                 if tickers:
                     for t in tickers:
                         if "error" not in t:
@@ -294,7 +309,8 @@ if query:
                             c2.metric("Day Change",   f"{idx.get('day_change_pct', 0):+.2f}%")
                             c3.metric("Month Change", f"{idx.get('month_change_pct', 0):+.2f}%")
 
-                st.markdown(summary)
+                if response.get("data_available", True):
+                    st.markdown(summary)
                 disclaimer = response.get("disclaimer", "")
                 if disclaimer:
                     st.caption(f"*{disclaimer}*")
