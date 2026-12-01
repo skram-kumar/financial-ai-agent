@@ -18,6 +18,8 @@ from datetime import datetime, date
 from typing import Any
 from unittest.mock import MagicMock
 
+from src.llm import complete
+
 logger = logging.getLogger(__name__)
 
 DISCLAIMER = (
@@ -185,11 +187,15 @@ def _benchmark_comparison(
     bench_return = _fetch_benchmark_return(benchmark_name, earliest_date)
 
     if bench_return is None:
-        # Reasonable default if fetch fails
-        bench_return_pct = 14.2
-    else:
-        bench_return_pct = round(bench_return * 100, 1)
+        # Market data unavailable — report that instead of inventing a number.
+        return {
+            "benchmark":            benchmark_name,
+            "portfolio_return_pct": portfolio_return_pct,
+            "benchmark_return_pct": None,
+            "alpha_pct":            None,
+        }
 
+    bench_return_pct = round(bench_return * 100, 1)
     alpha = round(portfolio_return_pct - bench_return_pct, 1)
 
     return {
@@ -234,9 +240,11 @@ def _generate_observations(
         })
 
     # Benchmark comparison
-    alpha = benchmark.get("alpha_pct", 0)
+    alpha = benchmark.get("alpha_pct")
     bench = benchmark.get("benchmark", "benchmark")
-    if alpha > 0:
+    if alpha is None:
+        pass  # benchmark data unavailable; surfaced via data_warnings
+    elif alpha > 0:
         observations.append({
             "severity": "info",
             "text": (
@@ -359,8 +367,12 @@ def _generate_narrative(
     risk       = user.get("risk_profile", "moderate")
     total_val  = performance.get("total_value", 0)
     total_ret  = performance.get("total_return_pct", 0)
-    alpha      = benchmark.get("alpha_pct", 0)
+    alpha      = benchmark.get("alpha_pct")
     bench_name = benchmark.get("benchmark", "S&P 500")
+    alpha_line = (
+        f"vs {bench_name}: {'+' if alpha >= 0 else ''}{alpha:.1f}% alpha"
+        if alpha is not None else f"vs {bench_name}: benchmark data unavailable"
+    )
     conc_flag  = concentration.get("flag", "low")
     top_ticker = concentration.get("largest_holding", "")
     top_pct    = concentration.get("top_position_pct", 0)
@@ -372,7 +384,7 @@ a {risk} risk investor.
 Key facts:
 - Portfolio value: ${total_val:,.0f}
 - Total return: {total_ret:.1f}%
-- vs {bench_name}: {'+' if alpha >= 0 else ''}{alpha:.1f}% alpha
+- {alpha_line}
 - Concentration: {conc_flag} (largest holding: {top_ticker} at {top_pct:.0f}%)
 
 Keep it simple — this investor may be a novice. Be honest, encouraging where warranted,
@@ -381,44 +393,20 @@ and flag any concerns clearly. Do not make specific buy/sell recommendations."""
     try:
         if isinstance(llm, MagicMock):
             # In tests, return a simple template
+            bench_sentence = (
+                f"{'Great job outperforming' if alpha > 0 else 'You are slightly behind'} "
+                f"the {bench_name} by {abs(alpha):.1f}%. "
+                if alpha is not None else ""
+            )
             return (
                 f"Your portfolio is valued at ${total_val:,.0f} with a total return of "
                 f"{total_ret:.1f}%. "
-                f"{'Great job outperforming' if alpha > 0 else 'You are slightly behind'} "
-                f"the {bench_name} by {abs(alpha):.1f}%. "
+                f"{bench_sentence}"
                 f"{'Watch the concentration in ' + top_ticker + '.' if conc_flag == 'high' else 'Diversification looks reasonable.'}"
             )
         else:
-            import os
-            api_key_openai = os.getenv("OPENAI_API_KEY")
-            api_key_gemini = os.getenv("GEMINI_API_KEY")
-
-            if api_key_openai:
-                from openai import OpenAI
-                client = llm if llm is not None else OpenAI(api_key=api_key_openai)
-                response = client.chat.completions.create(
-                    model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
-                    messages=[{"role": "user", "content": prompt}],
-                    temperature=0.3,
-                    max_tokens=200,
-                )
-                return response.choices[0].message.content.strip()
-
-            elif api_key_gemini:
-                from google import genai
-                from google.genai import types
-                client = genai.Client(api_key=api_key_gemini)
-                response = client.models.generate_content(
-                    model="gemini-2.0-flash-lite",
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        temperature=0.3,
-                    ),
-                )
-                return response.text.strip()
-
-            else:
-                raise ValueError("No LLM API key found")
+            # Provider order / model selection live in src/llm.py.
+            return complete([{"role": "user", "content": prompt}], temperature=0.3, max_tokens=1024)
 
     except Exception as exc:
         logger.warning("LLM narrative generation failed: %s", exc)
@@ -426,12 +414,6 @@ and flag any concerns clearly. Do not make specific buy/sell recommendations."""
             f"Your portfolio is valued at ${total_val:,.0f} with a total return of "
             f"{total_ret:.1f}% since inception."
         )
-
-
-# ---------------------------------------------------------------------------
-# Main entry point
-# ---------------------------------------------------------------------------
-            
 
 
 # ---------------------------------------------------------------------------
@@ -480,6 +462,18 @@ def run(user: dict, llm: Any = None) -> dict:
         )
         observations  = _generate_observations(enriched, concentration, performance, benchmark, user)
 
+        data_warnings = []
+        missing = [t for t in tickers if t not in current_prices]
+        if missing:
+            data_warnings.append(
+                f"Live prices unavailable for {', '.join(missing)}; "
+                f"using your average cost, so their return shows as 0%."
+            )
+        if benchmark["alpha_pct"] is None:
+            data_warnings.append(
+                f"Live {benchmark_name} data unavailable; benchmark comparison skipped."
+            )
+
         # 6. LLM narrative
         narrative = _generate_narrative(
             user, concentration, performance, benchmark, observations, llm
@@ -492,6 +486,7 @@ def run(user: dict, llm: Any = None) -> dict:
             "observations":        observations,
             "narrative":           narrative,
             "positions":           enriched,
+            "data_warnings":       data_warnings,
             "disclaimer":          DISCLAIMER,
         }
 

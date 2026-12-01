@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from typing import Any
 from unittest.mock import MagicMock
 
+from src.llm import complete
+
 logger = logging.getLogger(__name__)
 
 _VALID_AGENTS = {
@@ -175,7 +177,7 @@ def classify(
     Classify a user query.
     Args:
         query:       User message.
-        llm:         MagicMock (tests) | OpenAI client | None (uses real OpenAI).
+        llm:         MagicMock (tests) | None (real call via src.llm.complete).
         prior_turns: Prior user messages for follow-up resolution.
     Returns ClassifierResult. Never raises.
     """
@@ -201,52 +203,12 @@ def _classify_with_llm(query: str, prior_turns: list[str], llm: Any) -> Classifi
             raw = {"intent": "general_query", "agent": "general_query",
                    "entities": {}, "safety_verdict": "safe", "confidence": 0.5}
     else:
-        import os
-        api_key_openai = os.getenv("OPENAI_API_KEY")
-        api_key_groq   = os.getenv("GROQ_API_KEY")
-        api_key_gemini = os.getenv("GEMINI_API_KEY")
-
-        if api_key_openai and api_key_openai.strip():
-            from openai import OpenAI
-            client = llm if llm is not None else OpenAI(api_key=api_key_openai)
-            response = client.chat.completions.create(
-                model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
-                messages=messages,
-                temperature=0,
-                max_tokens=512,
-                response_format={"type": "json_object"},
-            )
-            raw = _parse_llm_text(response.choices[0].message.content or "{}")
-
-        elif api_key_groq and api_key_groq.strip():
-            from groq import Groq
-            client = Groq(api_key=api_key_groq)
-            response = client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
-                messages=messages,
-                temperature=0,
-                max_tokens=512,
-                response_format={"type": "json_object"},
-            )
-            raw = _parse_llm_text(response.choices[0].message.content or "{}")
-
-        elif api_key_gemini and api_key_gemini.strip():
-            from google import genai
-            from google.genai import types
-            client = genai.Client(api_key=api_key_gemini)
-            prompt = f"{SYSTEM_PROMPT}\n\nUser message: {messages[-1]['content']}\n\nRespond with JSON only."
-            response = client.models.generate_content(
-                model="gemini-2.0-flash-lite",
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    temperature=0,
-                    response_mime_type="application/json",
-                ),
-            )
-            raw = _parse_llm_text(response.text)
-
-        else:
-            raise ValueError("No LLM API key found — set GROQ_API_KEY, OPENAI_API_KEY, or GEMINI_API_KEY")
+        # Real call: provider order / model selection live in src/llm.py.
+        # A non-mock `llm` argument is ignored (kept for API compatibility).
+        text = complete(messages, json_mode=True, temperature=0, max_tokens=1024)
+        raw = _parse_llm_text(text)
+        if not isinstance(raw, dict):
+            raise ValueError(f"Classifier expected a JSON object, got {type(raw).__name__}")
 
     agent = raw.get("agent") or raw.get("intent") or "general_query"
     if agent not in _VALID_AGENTS:
