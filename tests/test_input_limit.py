@@ -74,20 +74,26 @@ def app_test(monkeypatch):
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **k: False)
     for var in ("GROQ_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY"):
         monkeypatch.delenv(var, raising=False)
-    # app.py does `from src.safety import check` on each run, so this patch applies.
+    # The UI calls safety.check through the module, so this patch applies.
     monkeypatch.setattr(safety, "check", _fail_if_called)
+    # No network: stub the live prices shown in the holdings table.
+    import src.ui.portfolio as portfolio_ui
+    monkeypatch.setattr(portfolio_ui, "fetch_prices", lambda tickers: {t: None for t in tickers})
     return AppTest.from_file(APP_PATH, default_timeout=30).run()
 
 
 def test_streamlit_shows_friendly_error_for_too_long_query(app_test):
+    import html
+
     at = app_test
     assert not at.exception
 
     at.chat_input[0].set_value(TOO_LONG).run()
 
     assert not at.exception, at.exception  # would include the AssertionError above
-    errors = [e.value for e in at.chat_message[-1].error]
-    assert errors == [QUERY_TOO_LONG_MESSAGE]
+    cards = [h.value for h in at.chat_message[-1].get("html")]
+    assert any(html.escape(QUERY_TOO_LONG_MESSAGE) in c for c in cards)
+    assert at.session_state.messages[-1]["output"]["kind"] == "too_long"
     # The oversized text isn't kept as follow-up context or echoed in full.
     assert at.session_state.prior_turns == []
     assert all(len(m["content"]) <= 201 for m in at.session_state.messages)
