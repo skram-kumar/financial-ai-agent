@@ -1,0 +1,18 @@
+[theme]
+base = "light"
+primaryColor = "#6E5CD6"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F6F4FF"
+textColor = "#1E2235"
+# Inter, loaded from Google Fonts (applies to widgets and custom HTML alike)
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap, sans-serif"
+baseRadius = "10px"
+
+[client]
+# Hide the developer toolbar / "Deploy" button for viewers
+toolbarMode = "minimal"
+# Never show tracebacks in the browser; the UI shows friendly messages instead
+showErrorDetails = "none"
+
+[server]
+maxUploadSize = 1

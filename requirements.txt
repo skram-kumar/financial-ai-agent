@@ -1,6 +1,7 @@
 # Runtime dependencies (Streamlit Cloud installs this file). Python 3.11.
 # Pinned to a set verified together on 2026-12-01.
 streamlit==1.67.0
+plotly==7.2.0
 fastapi==0.165.0
 uvicorn[standard]==0.55.0
 groq==1.7.0            # recent SDK required for reasoning_effort on gpt-oss
