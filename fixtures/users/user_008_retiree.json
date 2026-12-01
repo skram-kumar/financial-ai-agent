@@ -11,7 +11,7 @@
     {"ticker": "PG",   "exchange": "NYSE",   "quantity": 180, "avg_cost": 92.40,  "currency": "USD", "purchased_at": "2018-11-05"},
     {"ticker": "KO",   "exchange": "NYSE",   "quantity": 350, "avg_cost": 45.20,  "currency": "USD", "purchased_at": "2019-02-18"},
     {"ticker": "VYM",  "exchange": "NYSE",   "quantity": 280, "avg_cost": 92.20,  "currency": "USD", "purchased_at": "2021-03-04"},
-    {"ticker": "SCHD", "exchange": "NYSE",   "quantity": 350, "avg_cost": 68.40,  "currency": "USD", "purchased_at": "2021-06-18"},
+    {"ticker": "SCHD", "exchange": "NYSE",   "quantity": 350, "avg_cost": 24.66,  "currency": "USD", "purchased_at": "2021-06-18"},
     {"ticker": "BND",  "exchange": "NASDAQ", "quantity": 240, "avg_cost": 82.10,  "currency": "USD", "purchased_at": "2021-09-22"},
     {"ticker": "TLT",  "exchange": "NASDAQ", "quantity": 180, "avg_cost": 142.30, "currency": "USD", "purchased_at": "2022-02-08"}
   ],

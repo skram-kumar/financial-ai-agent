@@ -27,7 +27,7 @@ SAMPLE_INVESTORS: dict[str, dict] = {
     "Marcus · heavily invested in Nvidia": {
         "name": "Marcus Webb", "risk": "moderate", "benchmark": "S&P 500",
         "positions": [
-            {"ticker": "NVDA", "quantity": 180, "avg_cost": 218.40, "currency": "USD", "purchased_at": "2023-04-12"},
+            {"ticker": "NVDA", "quantity": 180, "avg_cost": 26.50, "currency": "USD", "purchased_at": "2023-04-12"},
             {"ticker": "AAPL", "quantity": 8, "avg_cost": 168.20, "currency": "USD", "purchased_at": "2024-05-20"},
         ],
     },
@@ -36,7 +36,7 @@ SAMPLE_INVESTORS: dict[str, dict] = {
         "positions": [
             {"ticker": "AAPL", "quantity": 60, "avg_cost": 142.30, "currency": "USD", "purchased_at": "2023-08-04"},
             {"ticker": "MSFT", "quantity": 40, "avg_cost": 305.10, "currency": "USD", "purchased_at": "2023-09-01"},
-            {"ticker": "NVDA", "quantity": 35, "avg_cost": 412.85, "currency": "USD", "purchased_at": "2023-11-15"},
+            {"ticker": "NVDA", "quantity": 35, "avg_cost": 48.89, "currency": "USD", "purchased_at": "2023-11-15"},
             {"ticker": "GOOGL", "quantity": 25, "avg_cost": 132.40, "currency": "USD", "purchased_at": "2023-10-22"},
         ],
     },

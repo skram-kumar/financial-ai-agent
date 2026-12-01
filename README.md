@@ -207,7 +207,7 @@ data: {"type": "blocked", "category": "market_manipulation", "message": "..."}
 ```bash
 curl -X POST http://localhost:8000/query \
   -H "Content-Type: application/json" \
-  -d '{"query": "how is my portfolio doing?", "user": {"positions": [{"ticker": "NVDA", "quantity": 180, "avg_cost": 218.40, "currency": "USD", "purchased_at": "2023-04-12"}], "preferences": {"preferred_benchmark": "S&P 500"}}}'
+  -d '{"query": "how is my portfolio doing?", "user": {"positions": [{"ticker": "NVDA", "quantity": 180, "avg_cost": 26.50, "currency": "USD", "purchased_at": "2023-04-12"}], "preferences": {"preferred_benchmark": "S&P 500"}}}'
 ```
 
 **Financial calculator:**

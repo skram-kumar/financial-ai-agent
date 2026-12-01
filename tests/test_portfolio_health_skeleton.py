@@ -22,14 +22,24 @@ def test_portfolio_health_does_not_crash_on_empty_portfolio(load_user, mock_llm)
 
 
 
-def test_portfolio_health_flags_concentration(load_user, mock_llm):
+def test_portfolio_health_flags_concentration(load_user, mock_llm, monkeypatch):
     """
     user_003 has ~60% in NVDA. Agent must surface this.
+
+    Concentration is measured at current market value, so prices are pinned
+    (closes on 2026-12-01) to keep this deterministic without network access.
     """
+    import src.agents.portfolio_health as portfolio_health
+    monkeypatch.setattr(portfolio_health, "_fetch_current_prices", lambda tickers: {
+        "NVDA": 156.82, "VTI": 364.20, "VXUS": 80.72, "BND": 70.68, "AAPL": 349.55})
+    monkeypatch.setattr(portfolio_health, "_fetch_benchmark_return", lambda *a: None)
+
     user = load_user("usr_003")
     response = run(user, llm=mock_llm)  # noqa: F821
 
     assert response["concentration_risk"]["flag"] in {"high", "warning"}
+    assert response["concentration_risk"]["largest_holding"] == "NVDA"
+    assert 55 <= response["concentration_risk"]["top_position_pct"] <= 70  # "~60%"
 
 
 
