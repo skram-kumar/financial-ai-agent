@@ -5,6 +5,7 @@ Calls the pipeline directly (no FastAPI server needed).
 
 import sys
 import os
+from datetime import date
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -60,7 +61,11 @@ with st.sidebar:
             with col2:
                 avg_cost = st.number_input("Avg Cost ($)", value=pos["avg_cost"], min_value=0.01, key=f"cost_{i}")
                 currency = st.selectbox("Currency", ["USD", "GBP", "EUR", "JPY", "SGD"], key=f"cur_{i}")
-            purchased_at = st.date_input("Purchase Date", key=f"date_{i}")
+            purchased_at = st.date_input(
+                "Purchase Date",
+                value=date.fromisoformat(pos.get("purchased_at") or "2023-01-01"),
+                key=f"date_{i}",
+            )
             positions.append({
                 "ticker":       ticker,
                 "quantity":     quantity,
