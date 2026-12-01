@@ -52,9 +52,17 @@ src/
     portfolio_health.py       — live prices, concentration risk, benchmark analysis
     financial_calculator.py   — deterministic financial math
     market_research.py        — live market data + LLM summary
+  ui/                         — Streamlit UI only (no business logic)
+    styles.py                 — all CSS (gradient page, cards, stat cards, chips)
+    components.py             — small HTML building blocks (stock card, stat card, banners…)
+    portfolio.py              — "Your Portfolio" card: sample investors, holdings editor, CSV import
+    analysis.py               — "Portfolio Analysis" card: stat cards, risk badge, tabs
+    charts.py                 — Plotly allocation donut + savings growth chart
+    chat.py                   — "AI Portfolio Advisor" chat: pipeline with live status, answer cards
 
 tests/
   conftest.py                 — shared fixtures (mock_llm, load_user, gold queries)
+  test_ui.py                  — Streamlit UI, run headlessly with AppTest (no keys, no network)
   test_llm.py                 — provider selection / fallback (mocked clients)
   test_safety_pairs.py        — safety guard precision/recall
   test_classifier_routing.py  — routing accuracy + entity extraction
@@ -65,8 +73,11 @@ fixtures/
   conversations/              — 3 multi-turn test cases
   test_queries/               — 60 classification + 45 safety gold queries
 
-app.py                        — Streamlit chat UI
+app.py                        — Streamlit page layout (uses src/ui/)
+.streamlit/config.toml        — light theme, Inter font, hides toolbar and tracebacks
 ```
+
+**Streamlit UI:** on the left, an editable portfolio (a sample investor is preloaded, with live prices and optional CSV import) and a one-click analysis with stat cards, a risk level and Overview / Allocation / Holdings / Insights tabs. On the right, an AI advisor chat with quick questions, live progress steps, and answers shown as cards (stock card, calculator result with growth chart, safety block, "coming soon"), never raw JSON.
 
 ---
 
@@ -237,8 +248,9 @@ tests/test_portfolio_health_skeleton.py::...includes_disclaimer         PASSED
 tests/test_llm.py (12 tests: provider order, fallback, request params) PASSED
 tests/test_safety_laundering.py (41 tests: laundering + evasion, harmful and safe) PASSED
 tests/test_input_limit.py (4 tests: 2,000-char cap in API and Streamlit) PASSED
+tests/test_ui.py (15 tests: Streamlit UI via AppTest) PASSED
 
-64 passed — no API key required
+79 passed — no API key required
 ```
 
 | Metric | Result | Target |
